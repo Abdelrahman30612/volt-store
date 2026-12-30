@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "ROVANO Store — متجر إلكترونيات وإكسسوارات",
+  title: "Volt Store | فولت ستور — متجر إلكترونيات وإكسسوارات",
   description: "متجر إلكتروني كامل: تسوق، سلة، دفع، تتبع طلبات، وداش بورد إدارة.",
 };
 

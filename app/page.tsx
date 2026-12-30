@@ -1,43 +1,46 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 
-type Product = { id: string; name: string; cat: string; price: number; old?: number; stock: number; rating: number; reviews: number; desc: string; colors: string[]; icon: string; grad: string; featured?: boolean };
+type Product = { id: string; name: string; cat: string; price: number; old?: number; stock: number; rating: number; reviews: number; desc: string; colors: string[]; img: string; sold: number; brand: string; featured?: boolean };
 type CartItem = { pid: string; qty: number; color: string };
 type OrderItem = { name: string; qty: number; price: number };
 type Order = { id: string; customer: string; phone: string; city: string; address: string; items: OrderItem[]; total: number; discount: number; shipping: number; pay: string; status: string; date: string };
 type Coupon = { code: string; pct: number; active: boolean };
 type User = { name: string; email: string; phone: string } | null;
 
-const CATS = ["الكل", "سماعات", "ساعات ذكية", "شواحن وكابلات", "إكسسوارات موبايل", "صوتيات", "أجهزة لوحية"];
+const CATS = ["الكل", "سماعات", "ساعات ذكية", "شواحن وكابلات", "إكسسوارات موبايل", "صوتيات", "أجهزة لوحية", "كمبيوتر"];
 const STATUSES = ["جديد", "قيد التجهيز", "تم الشحن", "تم التسليم", "ملغي"];
-const money = (n: number) => n.toLocaleString("ar-EG") + " ج.م";
+const money = (n: number) => n.toLocaleString("en-US") + " ج.م";
 const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 
 const SEED_PRODUCTS: Product[] = [
-  { id: "p1", name: "سماعات AirPods Pro 2 بعزل ضوضاء", cat: "سماعات", price: 12499, old: 14999, stock: 18, rating: 4.8, reviews: 342, desc: "عزل ضوضاء نشط أقوى بمرتين، صوت محيطي، وعلبة شحن USB-C ببطارية تدوم 30 ساعة مع العلبة.", colors: ["#f5f5f4", "#111827"], icon: "buds", grad: "linear-gradient(145deg,#123528,#07130e)", featured: true },
-  { id: "p2", name: "ساعة ذكية Watch Series 9 GPS 45mm", cat: "ساعات ذكية", price: 18999, old: 21500, stock: 9, rating: 4.7, reviews: 198, desc: "شاشة أكثر سطوعًا، قياس أكسجين ونبض ونوم، ومقاومة مياه حتى 50 متر. رفيقك اليومي للصحة والرياضة.", colors: ["#111827", "#e7e5e4", "#7f1d1d"], icon: "watch", grad: "linear-gradient(145deg,#1e293b,#070d14)", featured: true },
-  { id: "p3", name: "شاحن سريع 65W GaN بثلاثة منافذ", cat: "شواحن وكابلات", price: 1299, old: 1699, stock: 64, rating: 4.6, reviews: 521, desc: "تقنية GaN بحجم صغير وقدرة 65 وات: اشحن لابتوب وموبايل وسماعات في نفس الوقت بأمان كامل.", colors: ["#f5f5f4", "#111827"], icon: "charger", grad: "linear-gradient(145deg,#3b2f10,#140f04)", featured: true },
-  { id: "p4", name: "سماعات رأس Sony WH-1000XM5", cat: "سماعات", price: 16499, stock: 7, rating: 4.9, reviews: 267, desc: "أفضل عزل ضوضاء في فئتها، بطارية 30 ساعة، ومكالمات نقية بأربعة ميكروفونات. خفيفة ومريحة طوال اليوم.", colors: ["#111827", "#d6d3d1"], icon: "head", grad: "linear-gradient(145deg,#312e3f,#0d0b16)", featured: true },
-  { id: "p5", name: "باور بانك 20000mAh شحن سريع 22.5W", cat: "شواحن وكابلات", price: 1099, old: 1399, stock: 88, rating: 4.5, reviews: 764, desc: "سعة تكفي شحن موبايلك 4 مرات، شاشة رقمية لنسبة الشحن، ومنفذا USB-C وUSB-A.", colors: ["#111827", "#f5f5f4"], icon: "power", grad: "linear-gradient(145deg,#0f2e3d,#051218)" },
-  { id: "p6", name: "جراب MagSafe شفاف مقاوم للصدمات", cat: "إكسسوارات موبايل", price: 449, old: 649, stock: 140, rating: 4.4, reviews: 913, desc: "شفافية تدوم بدون اصفرار، حواف ممتصة للصدمات، وتوافق كامل مع الشحن اللاسلكي المغناطيسي.", colors: ["#e7e5e4", "#111827", "#14532d"], icon: "case", grad: "linear-gradient(145deg,#24352c,#0a120e)" },
-  { id: "p7", name: "مكبر صوت JBL Flip 6 مقاوم للمياه", cat: "صوتيات", price: 5499, old: 6299, stock: 22, rating: 4.7, reviews: 431, desc: "صوت قوي بباس عميق، مقاومة مياه IP67، وبطارية 12 ساعة. جاهز للبحر والحفلات.", colors: ["#14532d", "#111827", "#1d4ed8"], icon: "speaker", grad: "linear-gradient(145deg,#123a2a,#06150f)", featured: true },
-  { id: "p8", name: "تابلت iPad الجيل العاشر 64GB Wi-Fi", cat: "أجهزة لوحية", price: 21999, stock: 6, rating: 4.8, reviews: 154, desc: "شاشة Liquid Retina 10.9 بوصة، شريحة A14، وكاميرا أمامية أفقية مثالية للمحاضرات والمكالمات.", colors: ["#d6d3d1", "#1d4ed8", "#f9a8d4"], icon: "tablet", grad: "linear-gradient(145deg,#2b2340,#0e0a1a)" },
-  { id: "p9", name: "حامل موبايل مغناطيسي للسيارة", cat: "إكسسوارات موبايل", price: 349, stock: 3, rating: 4.3, reviews: 388, desc: "مغناطيس قوي يثبت موبايلك في أصعب الطرق، دوران 360 درجة، وتركيب في ثواني بدون أدوات.", colors: ["#111827"], icon: "mount", grad: "linear-gradient(145deg,#3a2a18,#150e05)" },
-  { id: "p10", name: "ساعة Redmi Watch 4 بشاشة AMOLED", cat: "ساعات ذكية", price: 4299, old: 4999, stock: 31, rating: 4.5, reviews: 602, desc: "شاشة AMOLED كبيرة 1.97 بوصة، بطارية حتى 20 يوم، وأكثر من 150 وضع رياضي وتتبع نوم دقيق.", colors: ["#111827", "#e7e5e4"], icon: "watch", grad: "linear-gradient(145deg,#14342b,#061511)" },
-  { id: "p11", name: "كابل USB-C مضفر 100W طول 2 متر", cat: "شواحن وكابلات", price: 299, old: 399, stock: 210, rating: 4.6, reviews: 1104, desc: "نايلون مضفر يتحمل 30 ألف ثنية، شحن سريع 100 وات ونقل بيانات سريع، طول عملي 2 متر.", colors: ["#111827", "#f5f5f4"], icon: "cable", grad: "linear-gradient(145deg,#26303a,#0a0f14)" },
-  { id: "p12", name: "سماعات أذن سلكية Hi-Res بعزل صوت", cat: "سماعات", price: 799, stock: 47, rating: 4.4, reviews: 256, desc: "درايفر 10مم بصوت نقي وباس متوازن، مايك واضح للمكالمات، وتصميم مريح لا يسقط أثناء الحركة.", colors: ["#111827", "#f5f5f4"], icon: "buds", grad: "linear-gradient(145deg,#33241f,#140b08)" },
+  { id: "p1", name: "Anker Soundcore Liberty 4 سماعات بلوتوث لاسلكية بعزل ضوضاء ANC - أبيض", cat: "سماعات", price: 12499, old: 14999, stock: 18, rating: 4.8, reviews: 342, desc: "عزل ضوضاء نشط أقوى بمرتين، صوت محيطي، وعلبة شحن USB-C ببطارية تدوم 30 ساعة مع العلبة.", colors: ["#f5f5f4", "#111827"], img: "/products/earbuds.jpg", sold: 1242, brand: "Anker", featured: true },
+  { id: "p2", name: "Amazfit GTR 4 ساعة ذكية شاشة AMOLED 1.43 بوصة GPS ومكالمات بلوتوث", cat: "ساعات ذكية", price: 18999, old: 21500, stock: 9, rating: 4.7, reviews: 198, desc: "شاشة أكثر سطوعًا، قياس أكسجين ونبض ونوم، ومقاومة مياه حتى 50 متر. رفيقك اليومي للصحة والرياضة.", colors: ["#111827", "#e7e5e4", "#7f1d1d"], img: "/products/smartwatch.jpg", sold: 958, brand: "Amazfit", featured: true },
+  { id: "p3", name: "Anker 735 شاحن سريع GaN 65 وات 3 منافذ USB-C/USB-A", cat: "شواحن وكابلات", price: 1299, old: 1699, stock: 64, rating: 4.6, reviews: 521, desc: "تقنية GaN بحجم صغير وقدرة 65 وات: اشحن لابتوب وموبايل وسماعات في نفس الوقت بأمان كامل.", colors: ["#f5f5f4", "#111827"], img: "/products/charger.jpg", sold: 1755, brand: "Anker", featured: true },
+  { id: "p4", name: "Sony WH-1000XM5 سماعات رأس لاسلكية عزل ضوضاء وبطارية 30 ساعة - أسود", cat: "سماعات", price: 16499, stock: 7, rating: 4.9, reviews: 267, desc: "أفضل عزل ضوضاء في فئتها، بطارية 30 ساعة، ومكالمات نقية بأربعة ميكروفونات. خفيفة ومريحة طوال اليوم.", colors: ["#111827", "#d6d3d1"], img: "/products/headphones.jpg", sold: 1946, brand: "Sony", featured: true },
+  { id: "p5", name: "Xiaomi باور بانك 20000 مللي أمبير شحن سريع 22.5 وات منفذ Type-C", cat: "شواحن وكابلات", price: 1099, old: 1399, stock: 88, rating: 4.5, reviews: 764, desc: "سعة تكفي شحن موبايلك 4 مرات، شاشة رقمية لنسبة الشحن، ومنفذا USB-C وUSB-A.", colors: ["#111827", "#f5f5f4"], img: "/products/powerbank.jpg", sold: 2423, brand: "Xiaomi" },
+  { id: "p6", name: "Spigen جراب شفاف مقاوم للصدمات متوافق مع الشحن اللاسلكي", cat: "إكسسوارات موبايل", price: 449, old: 649, stock: 140, rating: 4.4, reviews: 913, desc: "شفافية تدوم بدون اصفرار، حواف ممتصة للصدمات، وتوافق كامل مع الشحن اللاسلكي المغناطيسي.", colors: ["#e7e5e4", "#111827", "#1d4ed8"], img: "/products/phonecase.jpg", sold: 331, brand: "Spigen" },
+  { id: "p7", name: "JBL Flip 6 مكبر صوت بلوتوث محمول مقاوم للمياه IP67", cat: "صوتيات", price: 5499, old: 6299, stock: 22, rating: 4.7, reviews: 431, desc: "صوت قوي بباس عميق، مقاومة مياه IP67، وبطارية 12 ساعة. جاهز للبحر والحفلات.", colors: ["#1d4ed8", "#111827", "#1d4ed8"], img: "/products/speaker.jpg", sold: 1065, brand: "JBL", featured: true },
+  { id: "p8", name: "Samsung Galaxy Tab A9 تابلت 8.7 بوصة 64 جيجا رام 4 جيجا Wi-Fi", cat: "أجهزة لوحية", price: 21999, stock: 6, rating: 4.8, reviews: 154, desc: "شاشة 8.7 بوصة، ذاكرة 64 جيجا مع إمكانية كارت ميموري، وبطارية 5100 مللي أمبير.", colors: ["#d6d3d1", "#1d4ed8", "#f9a8d4"], img: "/products/tablet.jpg", sold: 750, brand: "Samsung" },
+  { id: "p9", name: "Baseus حامل موبايل مغناطيسي للسيارة دوران 360 درجة", cat: "إكسسوارات موبايل", price: 349, stock: 3, rating: 4.3, reviews: 388, desc: "مغناطيس قوي يثبت موبايلك في أصعب الطرق، دوران 360 درجة، وتركيب في ثواني بدون أدوات.", colors: ["#111827"], img: "/products/carmount.jpg", sold: 471, brand: "Baseus" },
+  { id: "p10", name: "Xiaomi Smart Band 8 سوار ذكي شاشة AMOLED ومقاومة مياه 5ATM", cat: "ساعات ذكية", price: 4299, old: 4999, stock: 31, rating: 4.5, reviews: 602, desc: "شاشة AMOLED كبيرة 1.97 بوصة، بطارية حتى 20 يوم، وأكثر من 150 وضع رياضي وتتبع نوم دقيق.", colors: ["#111827", "#e7e5e4"], img: "/products/watch2.jpg", sold: 855, brand: "Xiaomi" },
+  { id: "p11", name: "Ugreen كابل USB-C مضفر شحن سريع 100 وات طول 2 متر", cat: "شواحن وكابلات", price: 299, old: 399, stock: 210, rating: 4.6, reviews: 1104, desc: "نايلون مضفر يتحمل 30 ألف ثنية، شحن سريع 100 وات ونقل بيانات سريع، طول عملي 2 متر.", colors: ["#111827", "#f5f5f4"], img: "/products/cable.jpg", sold: 393, brand: "Ugreen" },
+  { id: "p12", name: "KZ EDX سماعات أذن سلكية Hi-Res بميكروفون - أسود", cat: "سماعات", price: 799, stock: 47, rating: 4.4, reviews: 256, desc: "درايفر 10مم بصوت نقي وباس متوازن، مايك واضح للمكالمات، وتصميم مريح لا يسقط أثناء الحركة.", colors: ["#111827", "#f5f5f4"], img: "/products/wiredearbuds.jpg", sold: 2340, brand: "KZ" },
+  { id: "p13", name: "Redragon K552 كيبورد ميكانيكي RGB مفاتيح زرقاء - أسود", cat: "كمبيوتر", price: 1899, old: 2399, stock: 26, rating: 4.6, reviews: 187, desc: "مفاتيح ميكانيكية هادية، إضاءة RGB، وتوصيل بلوتوث أو USB-C. مناسب للشغل والجيمينج.", colors: ["#111827","#e7e5e4"], img: "/products/keyboard.jpg", sold: 640, brand: "Redragon", featured: true },
+  { id: "p14", name: "Logitech M331 ماوس لاسلكي صامت 2.4 جيجا هرتز", cat: "كمبيوتر", price: 549, old: 749, stock: 73, rating: 4.5, reviews: 429, desc: "نقرات صامتة، بطارية تعيش شهور، وتصميم مريح لليد في الشغل الطويل.", colors: ["#111827","#e7e5e4"], img: "/products/mouse.jpg", sold: 1180, brand: "Logitech" },
+  { id: "p15", name: "Lenovo IdeaPad Slim 3 لابتوب 14 بوصة Core i5 رام 16 جيجا SSD 512 جيجا", cat: "كمبيوتر", price: 28999, old: 32500, stock: 5, rating: 4.7, reviews: 96, desc: "شاشة FHD، رام 16 جيجا وهارد SSD سريع 512 جيجا. مناسب للدراسة والشغل والبرمجة.", colors: ["#d6d3d1"], img: "/products/laptop.jpg", sold: 210, brand: "Lenovo", featured: true },
 ];
 
 const SEED_ORDERS: Order[] = [
-  { id: "RV-1042", customer: "أحمد سامي", phone: "01001234567", city: "القاهرة", address: "مدينة نصر، شارع مكرم عبيد", items: [{ name: "سماعات AirPods Pro 2 بعزل ضوضاء", qty: 1, price: 12499 }], total: 12599, discount: 0, shipping: 100, pay: "عند الاستلام", status: "تم التسليم", date: daysAgo(6) },
-  { id: "RV-1043", customer: "سارة محمود", phone: "01119876543", city: "الجيزة", address: "الدقي، شارع التحرير", items: [{ name: "ساعة Redmi Watch 4 بشاشة AMOLED", qty: 1, price: 4299 }, { name: "جراب MagSafe شفاف مقاوم للصدمات", qty: 2, price: 449 }], total: 5297, discount: 0, shipping: 100, pay: "بطاقة", status: "تم التسليم", date: daysAgo(5) },
-  { id: "RV-1044", customer: "محمد خالد", phone: "01223334455", city: "الإسكندرية", address: "سموحة، شارع فوزي معاذ", items: [{ name: "مكبر صوت JBL Flip 6 مقاوم للمياه", qty: 1, price: 5499 }], total: 5049, discount: 550, shipping: 100, pay: "عند الاستلام", status: "تم الشحن", date: daysAgo(3) },
-  { id: "RV-1045", customer: "نورهان علي", phone: "01065557788", city: "شبين الكوم", address: "شارع الجلاء، أمام الاستاد", items: [{ name: "شاحن سريع 65W GaN بثلاثة منافذ", qty: 1, price: 1299 }, { name: "كابل USB-C مضفر 100W طول 2 متر", qty: 1, price: 299 }], total: 1698, discount: 0, shipping: 100, pay: "عند الاستلام", status: "قيد التجهيز", date: daysAgo(1) },
-  { id: "RV-1046", customer: "كريم وليد", phone: "01559998877", city: "المنصورة", address: "حي الجامعة، شارع الجيش", items: [{ name: "سماعات رأس Sony WH-1000XM5", qty: 1, price: 16499 }], total: 16599, discount: 0, shipping: 100, pay: "بطاقة", status: "جديد", date: daysAgo(0) },
-  { id: "RV-1047", customer: "هبة رضا", phone: "01007776655", city: "طنطا", address: "شارع البحر، برج النور", items: [{ name: "باور بانك 20000mAh شحن سريع 22.5W", qty: 2, price: 1099 }], total: 2298, discount: 0, shipping: 100, pay: "عند الاستلام", status: "ملغي", date: daysAgo(2) },
+  { id: "VT-1042", customer: "أحمد سامي", phone: "01001234567", city: "القاهرة", address: "مدينة نصر، شارع مكرم عبيد", items: [{ name: "Anker Soundcore Liberty 4 سماعات بلوتوث لاسلكية بعزل ضوضاء ANC - أبيض", qty: 1, price: 12499 }], total: 12599, discount: 0, shipping: 100, pay: "عند الاستلام", status: "تم التسليم", date: daysAgo(6) },
+  { id: "VT-1043", customer: "سارة محمود", phone: "01119876543", city: "الجيزة", address: "الدقي، شارع التحرير", items: [{ name: "Xiaomi Smart Band 8 سوار ذكي شاشة AMOLED ومقاومة مياه 5ATM", qty: 1, price: 4299 }, { name: "Spigen جراب شفاف مقاوم للصدمات متوافق مع الشحن اللاسلكي", qty: 2, price: 449 }], total: 5297, discount: 0, shipping: 100, pay: "بطاقة", status: "تم التسليم", date: daysAgo(5) },
+  { id: "VT-1044", customer: "محمد خالد", phone: "01223334455", city: "الإسكندرية", address: "سموحة، شارع فوزي معاذ", items: [{ name: "JBL Flip 6 مكبر صوت بلوتوث محمول مقاوم للمياه IP67", qty: 1, price: 5499 }], total: 5049, discount: 550, shipping: 100, pay: "عند الاستلام", status: "تم الشحن", date: daysAgo(3) },
+  { id: "VT-1045", customer: "نورهان علي", phone: "01065557788", city: "شبين الكوم", address: "شارع الجلاء، أمام الاستاد", items: [{ name: "Anker 735 شاحن سريع GaN 65 وات 3 منافذ USB-C/USB-A", qty: 1, price: 1299 }, { name: "Ugreen كابل USB-C مضفر شحن سريع 100 وات طول 2 متر", qty: 1, price: 299 }], total: 1698, discount: 0, shipping: 100, pay: "عند الاستلام", status: "قيد التجهيز", date: daysAgo(1) },
+  { id: "VT-1046", customer: "كريم وليد", phone: "01559998877", city: "المنصورة", address: "حي الجامعة، شارع الجيش", items: [{ name: "Sony WH-1000XM5 سماعات رأس لاسلكية عزل ضوضاء وبطارية 30 ساعة - أسود", qty: 1, price: 16499 }], total: 16599, discount: 0, shipping: 100, pay: "بطاقة", status: "جديد", date: daysAgo(0) },
+  { id: "VT-1047", customer: "هبة رضا", phone: "01007776655", city: "طنطا", address: "شارع البحر، برج النور", items: [{ name: "Xiaomi باور بانك 20000 مللي أمبير شحن سريع 22.5 وات منفذ Type-C", qty: 2, price: 1099 }], total: 2298, discount: 0, shipping: 100, pay: "عند الاستلام", status: "ملغي", date: daysAgo(2) },
 ];
 const SEED_COUPONS: Coupon[] = [
-  { code: "ROVANO10", pct: 10, active: true },
+  { code: "VOLT10", pct: 10, active: true },
   { code: "WELCOME15", pct: 15, active: true },
   { code: "OLD5", pct: 5, active: false },
 ];
@@ -47,18 +50,6 @@ const REVIEWS = [
   { name: "محمد خالد", stars: 4, text: "جودة ممتازة والسعر أقل من المحلات. الشحن اتأخر يوم عن المتوقع بس المنتج يستاهل." },
 ];
 
-function Icon({ kind, size = 92 }: { kind: string; size?: number }) {
-  const s = { width: size, height: size };
-  const c = "#34d399", w = "#e7f5ee";
-  if (kind === "watch") return (<svg style={s} viewBox="0 0 100 100"><rect x="38" y="4" width="24" height="92" rx="10" fill="#1f2d26" /><rect x="26" y="22" width="48" height="56" rx="14" fill="#0b1511" stroke={c} strokeWidth="3" /><circle cx="50" cy="50" r="15" fill="none" stroke={c} strokeWidth="3" /><path d="M50 40v10l7 5" stroke={w} strokeWidth="3" fill="none" strokeLinecap="round" /></svg>);
-  if (kind === "head") return (<svg style={s} viewBox="0 0 100 100"><path d="M18 68V52a32 32 0 0 1 64 0v16" fill="none" stroke={c} strokeWidth="7" strokeLinecap="round" /><rect x="10" y="60" width="18" height="30" rx="8" fill={w} /><rect x="72" y="60" width="18" height="30" rx="8" fill={w} /></svg>);
-  if (kind === "speaker") return (<svg style={s} viewBox="0 0 100 100"><rect x="28" y="10" width="44" height="80" rx="16" fill="#0b1511" stroke={c} strokeWidth="3" /><circle cx="50" cy="62" r="14" fill="none" stroke={c} strokeWidth="4" /><circle cx="50" cy="62" r="5" fill={c} /><circle cx="50" cy="30" r="7" fill="none" stroke={w} strokeWidth="3" /></svg>);
-  if (kind === "tablet") return (<svg style={s} viewBox="0 0 100 100"><rect x="20" y="8" width="60" height="84" rx="10" fill="#0b1511" stroke={c} strokeWidth="3" /><rect x="28" y="20" width="44" height="52" rx="4" fill="#123528" /><circle cx="50" cy="83" r="3.5" fill={c} /></svg>);
-  if (kind === "charger" || kind === "power") return (<svg style={s} viewBox="0 0 100 100"><rect x="24" y="26" width="52" height="58" rx="14" fill="#0b1511" stroke={c} strokeWidth="3" /><path d="M54 36 40 58h10l-4 16 16-24H51z" fill={c} /><path d="M40 26V12M60 26V12" stroke={w} strokeWidth="5" strokeLinecap="round" /></svg>);
-  if (kind === "case" || kind === "mount") return (<svg style={s} viewBox="0 0 100 100"><rect x="30" y="6" width="40" height="88" rx="12" fill="#0b1511" stroke={c} strokeWidth="3" /><circle cx="50" cy="46" r="13" fill="none" stroke={c} strokeWidth="3" /><circle cx="41" cy="18" r="4" fill={w} /></svg>);
-  if (kind === "cable") return (<svg style={s} viewBox="0 0 100 100"><path d="M22 18c0 34 56 22 56 52" fill="none" stroke={c} strokeWidth="6" strokeLinecap="round" /><rect x="14" y="6" width="16" height="18" rx="4" fill={w} /><rect x="70" y="68" width="16" height="20" rx="4" fill={w} /></svg>);
-  return (<svg style={s} viewBox="0 0 100 100"><circle cx="34" cy="34" r="17" fill={w} /><path d="M34 48v34" stroke={c} strokeWidth="8" strokeLinecap="round" /><circle cx="68" cy="34" r="17" fill={w} /><path d="M68 48v34" stroke={c} strokeWidth="8" strokeLinecap="round" /></svg>);
-}
 const statusTag = (s: string) => s === "جديد" ? "new" : s === "تم التسليم" ? "done" : s === "ملغي" ? "cancel" : "ship";
 
 export default function Store() {
@@ -87,16 +78,18 @@ export default function Store() {
   const [adminTab, setAdminTab] = useState("overview");
   const [editP, setEditP] = useState<Product | null>(null);
   const [newCoupon, setNewCoupon] = useState({ code: "", pct: 10 });
+  const [left, setLeft] = useState("");
+  useEffect(() => { const t = setInterval(() => { const end = new Date(); end.setHours(23,59,59,999); const d = Math.max(0, end.getTime() - Date.now()); const h = Math.floor(d/36e5), m = Math.floor(d%36e5/6e4), sec = Math.floor(d%6e4/1e3); setLeft([h,m,sec].map(x=>String(x).padStart(2,"0")).join(" : ")); }, 1000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("rovano-store-v1");
+      const raw = localStorage.getItem("volt-store-v2");
       if (raw) { const d = JSON.parse(raw); setProducts(d.products); setOrders(d.orders); setCoupons(d.coupons); setCart(d.cart); setFavs(d.favs); setUser(d.user); }
     } catch {}
     setLoaded(true);
   }, []);
   useEffect(() => {
-    if (loaded) localStorage.setItem("rovano-store-v1", JSON.stringify({ products, orders, coupons, cart, favs, user }));
+    if (loaded) localStorage.setItem("volt-store-v2", JSON.stringify({ products, orders, coupons, cart, favs, user }));
   }, [products, orders, coupons, cart, favs, user, loaded]);
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
@@ -143,7 +136,7 @@ export default function Store() {
     if (!form.name.trim() || form.phone.trim().length < 10 || !form.address.trim()) return say("كمّل بياناتك: الاسم ورقم موبايل صحيح والعنوان");
     if (form.pay === "بطاقة" && form.card.replace(/\s/g, "").length < 12) return say("ادخل رقم بطاقة تجريبي صحيح (12 رقم على الأقل)");
     const order: Order = {
-      id: "RV-" + (1048 + orders.length), customer: form.name, phone: form.phone, city: form.city,
+      id: "VT-" + (1048 + orders.length), customer: form.name, phone: form.phone, city: form.city,
       address: form.address, items: cartLines.map(l => ({ name: l.p.name, qty: l.qty, price: l.p.price })),
       total, discount, shipping, pay: form.pay, status: "جديد", date: new Date().toISOString(),
     };
@@ -156,90 +149,103 @@ export default function Store() {
 
   const ProductCard = ({ p }: { p: Product }) => (
     <div className="card">
-      <div className="thumb" style={{ background: p.grad }}>
-        {p.old && <span className="badge">خصم {Math.round((1 - p.price / p.old) * 100)}%</span>}
+      <div className="thumb">
+        {p.old && <span className="badge">-{Math.round((1 - p.price / p.old) * 100)}%</span>}
         <button className={"fav" + (favs.includes(p.id) ? " on" : "")} onClick={() => toggleFav(p.id)} aria-label="مفضلة">♥</button>
-        <Icon kind={p.icon} />
+        <img src={p.img} alt={p.name} loading="lazy" onClick={() => openProduct(p)} />
       </div>
       <div className="cardBody">
-        <span className="cat">{p.cat}</span>
+        <div className="brandLine">{p.brand}</div>
         <h3 onClick={() => openProduct(p)}>{p.name}</h3>
-        <div className="rate">★ {p.rating.toLocaleString("ar-EG")} <span>({p.reviews.toLocaleString("ar-EG")} تقييم)</span></div>
+        <div className="rate"><span className="stars">★★★★★</span> {p.rating.toLocaleString("ar-EG")} <span className="mut">({p.reviews.toLocaleString("ar-EG")})</span></div>
         <div className="priceRow"><span className="price">{money(p.price)}</span>{p.old && <span className="old">{money(p.old)}</span>}</div>
-        <div className={"stock" + (p.stock <= 5 ? " low" : "")}>{p.stock <= 0 ? "غير متوفر" : p.stock <= 5 ? `باقي ${p.stock} فقط!` : "متوفر في المخزون"}</div>
-        <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn small" disabled={p.stock <= 0} onClick={() => addCart(p)}>أضف للسلة</button>
-          <button className="btn ghost small" onClick={() => openProduct(p)}>التفاصيل</button>
-        </div>
+        <div className="meta">{p.price >= 2000 ? "توصيل مجاني" : "شحن 100 ج.م"} · يباع بواسطة Volt</div>
+        <div className={"stock" + (p.stock <= 5 ? " low" : "")}>{p.stock <= 0 ? "غير متوفر حاليًا" : p.stock <= 5 ? `باقي ${p.stock} قطعة فقط` : `اتباع ${p.sold.toLocaleString("ar-EG")}+`}</div>
+        <button className="btn small wide" disabled={p.stock <= 0} onClick={() => addCart(p)}>أضف إلى عربة التسوق</button>
       </div>
     </div>
   );
 
   return (
     <div>
-      <header className="top"><div className="wrap topbar">
-        <div className="logo" onClick={() => go("home")} style={{ cursor: "pointer" }}>RO<b>V</b>ANO<small>STORE</small></div>
-        <nav className="main">
-          <button className={view === "home" ? "on" : ""} onClick={() => go("home")}>الرئيسية</button>
-          <button className={view === "shop" ? "on" : ""} onClick={() => go("shop")}>المنتجات</button>
-          <button className={view === "orders" ? "on" : ""} onClick={() => go(user ? "orders" : "account")}>طلباتي</button>
-          <button className={view === "admin" ? "on" : ""} onClick={() => go("admin")}>داش بورد الإدارة</button>
-        </nav>
-        <div className="spacer" />
-        <button className="iconbtn" onClick={() => { setOnlyFav(true); go("shop"); }}>المفضلة{favs.length > 0 && <span className="n">{favs.length}</span>}</button>
-        <button className="iconbtn" onClick={() => go("cart")}>السلة{cartCount > 0 && <span className="n">{cartCount}</span>}</button>
-        <button className="iconbtn" onClick={() => go("account")}>{user ? user.name.split(" ")[0] : "دخول"}</button>
-      </div></header>
+      <div className="strip">شحن مجاني للطلبات فوق 2,000 ج.م · دفع عند الاستلام · استرجاع خلال 14 يوم · خدمة العملاء 0100 123 4567</div>
+      <header className="top">
+        <div className="wrap topbar">
+          <div className="logo" onClick={() => go("home")}>volt<span>.store</span></div>
+          <div className="searchBox">
+            <select value={cat} onChange={e => setCat(e.target.value)} aria-label="الفئة">{CATS.map(c => <option key={c}>{c}</option>)}</select>
+            <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter") go("shop"); }} placeholder="بتدور على إيه؟" />
+            <button onClick={() => go("shop")}>بحث</button>
+          </div>
+          <div className="hlinks">
+            <button onClick={() => go("account")}><small>مرحبًا{user ? " " + user.name.split(" ")[0] : ""}</small><b>الحساب</b></button>
+            <button onClick={() => go(user ? "orders" : "account")}><small>تتبع</small><b>طلباتي</b></button>
+            <button onClick={() => { setOnlyFav(true); go("shop"); }}><small>المحفوظة</small><b>المفضلة{favs.length > 0 ? ` (${favs.length})` : ""}</b></button>
+            <button className="cartBtn" onClick={() => go("cart")}>🛒<span>العربة</span>{cartCount > 0 && <i>{cartCount}</i>}</button>
+          </div>
+        </div>
+        <div className="catstrip"><div className="wrap catstripIn">
+          <button onClick={() => { setCat("الكل"); setOnlyFav(false); go("shop"); }}>☰ كل الفئات</button>
+          {CATS.slice(1).map(c => <button key={c} onClick={() => { setCat(c); setOnlyFav(false); go("shop"); }}>{c}</button>)}
+          <button className="dealLink" onClick={() => go("home")}>عروض اليوم</button>
+          <button onClick={() => go("admin")}>لوحة الإدارة</button>
+          <span className="hotline">الخط الساخن 0100 123 4567</span>
+        </div></div>
+      </header>
 
       <main className="wrap">
         {view === "home" && (<>
-          <div className="hero">
-            <div>
-              <span className="pill">شحن مجاني للطلبات فوق 2,000 ج.م — وكوبون ROVANO10 بخصم 10%</span>
-              <h1>إلكترونيات أصلية،<br /><span>بتجربة شراء تليق بيك.</span></h1>
-              <p>سماعات وساعات ذكية وإكسسوارات مختارة بعناية، بضمان حقيقي ودفع عند الاستلام وتتبع لطلبك خطوة بخطوة لحد باب البيت.</p>
-              <div className="row" style={{ marginTop: 22 }}>
-                <button className="btn" onClick={() => go("shop")}>تسوق دلوقتي</button>
-                <button className="btn ghost" onClick={() => { setCat("سماعات"); go("shop"); }}>عروض السماعات</button>
-              </div>
-              <div className="stats">
-                <div><b>+12 ألف</b><span>عميل سعيد</span></div>
-                <div><b>4.8 ★</b><span>متوسط التقييم</span></div>
-                <div><b>48 ساعة</b><span>متوسط التوصيل</span></div>
-                <div><b>14 يوم</b><span>استرجاع مجاني</span></div>
-              </div>
+          <div className="promoRow">
+            <div className="promoMain" onClick={() => { setCat("سماعات"); go("shop"); }}>
+              <img src="/products/hero.jpg" alt="عروض السماعات" />
+              <div className="promoTxt"><span>حتى نهاية الأسبوع</span><b>خصومات على السماعات والساعات الذكية</b><em>تبدأ من 799 ج.م · كوبون VOLT10</em></div>
             </div>
-            <div className="heroArt">
-              <span className="pill" style={{ alignSelf: "flex-start" }}>عرض الأسبوع</span>
-              <div className="big">-17<b>%</b></div>
-              <p style={{ color: "var(--muted)", margin: 0, lineHeight: 1.9 }}>على سماعات AirPods Pro 2 وWatch Series 9 لفترة محدودة، أو حتى نفاد الكمية.</p>
-              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => { setSort("low"); go("shop"); }}>شوف العروض</button>
+            <div className="promoSide">
+              {products.filter(p => ["p15","p7"].includes(p.id)).map(p => (
+                <div key={p.id} className="miniPromo" onClick={() => openProduct(p)}>
+                  <img src={p.img} alt={p.name} />
+                  <div><span>{p.brand}</span><b>{p.name.split(" ").slice(0,4).join(" ")}</b><em>{money(p.price)}{p.old ? ` بدل ${money(p.old)}` : ""}</em></div>
+                </div>
+              ))}
+              <div className="miniPromo plain"><div><span>الشحن</span><b>توصيل مجاني فوق 2,000 ج.م</b><em>دفع عند الاستلام · استرجاع 14 يوم</em></div></div>
             </div>
           </div>
 
-          <section>
-            <h2 className="sec">تسوق حسب الفئة</h2><p className="sub">اختار الفئة وهنوصلك للي بتدور عليه على طول.</p>
-            <div className="cats">
-              {CATS.slice(1).map(c => (
-                <div key={c} className="catCard" onClick={() => { setCat(c); setOnlyFav(false); go("shop"); }}>
-                  <Icon kind={c === "سماعات" ? "head" : c === "ساعات ذكية" ? "watch" : c === "شواحن وكابلات" ? "charger" : c === "صوتيات" ? "speaker" : c === "أجهزة لوحية" ? "tablet" : "case"} size={52} />
-                  <b>{c}</b><span>{products.filter(p => p.cat === c).length} منتج</span>
-                </div>
-              ))}
-            </div>
+          <div className="catChips">
+            {CATS.slice(1).map(c => (
+              <button key={c} onClick={() => { setCat(c); setOnlyFav(false); go("shop"); }}>
+                <img src={`/products/${c === "سماعات" ? "headphones" : c === "ساعات ذكية" ? "smartwatch" : c === "شواحن وكابلات" ? "charger" : c === "صوتيات" ? "speaker" : c === "أجهزة لوحية" ? "tablet" : c === "كمبيوتر" ? "keyboard" : "phonecase"}.jpg`} alt={c} />
+                <span>{c}</span>
+              </button>
+            ))}
+          </div>
+
+          <section className="block">
+            <div className="secHead"><h2>عروض اليوم</h2><span className="countdown">ينتهي خلال {left || "00 : 00 : 00"}</span><button onClick={() => go("shop")}>شوف الكل ‹</button></div>
+            <div className="grid dense">{products.filter(p => p.old).slice(0, 10).map(p => <ProductCard key={p.id} p={p} />)}</div>
           </section>
 
-          <section>
-            <h2 className="sec">منتجات مميزة</h2><p className="sub">الأكثر مبيعًا وتقييمًا عند عملائنا الفترة اللي فاتت.</p>
-            <div className="grid">{products.filter(p => p.featured).map(p => <ProductCard key={p.id} p={p} />)}</div>
+          <section className="block">
+            <div className="secHead"><h2>الأكثر مبيعًا</h2><button onClick={() => go("shop")}>شوف الكل ‹</button></div>
+            <div className="grid dense">{[...products].sort((a,b) => b.sold - a.sold).slice(0, 5).map(p => <ProductCard key={p.id} p={p} />)}</div>
           </section>
 
-          <section>
-            <h2 className="sec">عملاؤنا بيقولوا إيه؟</h2><p className="sub">تقييمات حقيقية من طلبات اتسلمت فعلًا.</p>
-            <div className="grid">
-              {REVIEWS.map((r, i) => (<div key={i} className="panel"><div className="rate">{"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)}</div><p style={{ color: "var(--muted)", lineHeight: 1.9 }}>{r.text}</p><b>{r.name}</b></div>))}
-            </div>
+          <div className="brandStrip">
+            <span>تسوق حسب الماركة:</span>
+            {["Anker","Sony","Samsung","Xiaomi","JBL","Logitech","Lenovo","Baseus"].map(b => <button key={b} onClick={() => { setQ(b); setCat("الكل"); go("shop"); }}>{b}</button>)}
+          </div>
+
+          <section className="block">
+            <div className="secHead"><h2>وصل حديثًا</h2><button onClick={() => go("shop")}>شوف الكل ‹</button></div>
+            <div className="grid dense">{products.slice(-5).reverse().map(p => <ProductCard key={p.id} p={p} />)}</div>
           </section>
+
+          <div className="svcRow">
+            <div><b>دفع عند الاستلام</b><span>كاش أو كارت عند الباب</span></div>
+            <div><b>ضمان سنة</b><span>على كل الأجهزة بفاتورة</span></div>
+            <div><b>استرجاع 14 يوم</b><span>لو المنتج وصلك فيه عيب</span></div>
+            <div><b>توصيل 2-4 أيام</b><span>لجميع المحافظات</span></div>
+          </div>
         </>)}
 
         {view === "shop" && (<section>
@@ -262,9 +268,9 @@ export default function Store() {
         {view === "product" && sel && (<section>
           <button className="btn ghost small" onClick={() => go("shop")}>← رجوع للمنتجات</button>
           <div className="two" style={{ marginTop: 20 }}>
-            <div className="thumb" style={{ background: sel.grad, height: 420, borderRadius: 24, border: "1px solid var(--line)" }}>
+            <div className="thumb" style={{ height: 420, border: "1px solid var(--line)" }}>
               {sel.old && <span className="badge">خصم {Math.round((1 - sel.price / sel.old) * 100)}%</span>}
-              <Icon kind={sel.icon} size={190} />
+              <img src={sel.img} alt={sel.name} className="bigImg" />
             </div>
             <div>
               <span className="cat">{sel.cat}</span>
@@ -305,7 +311,7 @@ export default function Store() {
             <div className="panel">
               {cartLines.map(l => (
                 <div key={l.pid + l.color} className="cartItem">
-                  <div className="thumb" style={{ background: l.p.grad }}><Icon kind={l.p.icon} size={48} /></div>
+                  <div className="thumb sm"><img src={l.p.img} alt={l.p.name} /></div>
                   <div style={{ flex: 1 }}><b>{l.p.name}</b><div className="stock">اللون: <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: "50%", background: l.color, verticalAlign: "middle" }} /></div>
                     <div className="price" style={{ fontSize: 17 }}>{money(l.p.price * l.qty)}</div></div>
                   <span className="qty"><button onClick={() => setCart(cart.map(c => c.pid === l.pid && c.color === l.color ? { ...c, qty: Math.max(1, c.qty - 1) } : c))}>−</button><b>{l.qty}</b>
@@ -317,7 +323,7 @@ export default function Store() {
             <div className="panel">
               <h3 style={{ marginTop: 0 }}>ملخص الطلب</h3>
               <div className="row" style={{ marginBottom: 14 }}>
-                <input style={{ flex: 1 }} value={coupon} onChange={e => setCoupon(e.target.value)} placeholder="كوبون خصم (جرّب ROVANO10)" />
+                <input style={{ flex: 1 }} value={coupon} onChange={e => setCoupon(e.target.value)} placeholder="كوبون خصم (جرّب VOLT10)" />
                 <button className="btn ghost small" onClick={applyCoupon}>تطبيق</button>
               </div>
               <div className="line"><span>المجموع الفرعي</span><b>{money(subtotal)}</b></div>
@@ -400,7 +406,7 @@ export default function Store() {
               </div>
               <button className="btn" style={{ marginTop: 18 }} onClick={() => {
                 if (!auth.name.trim() || !auth.email.includes("@") || auth.phone.trim().length < 10) return say("كمّل الاسم وإيميل صحيح ورقم موبايل صحيح");
-                setUser(auth); say("أهلًا بيك في ROVANO Store"); go("orders");
+                setUser(auth); say("أهلًا بيك في Volt Store — فولت ستور"); go("orders");
               }}>دخول</button>
             </div>
           )}
@@ -461,7 +467,7 @@ export default function Store() {
                     {days.map((d, i) => (
                       <div key={i} style={{ flex: 1, textAlign: "center" }} title={money(d.sum)}>
                         <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 6 }}>{d.sum ? Math.round(d.sum / 1000) + "k" : ""}</div>
-                        <div style={{ height: Math.max(6, d.sum / maxDay * 130), background: "linear-gradient(180deg,var(--em2),#065f46)", borderRadius: "8px 8px 0 0" }} />
+                        <div style={{ height: Math.max(6, d.sum / maxDay * 130), background: "linear-gradient(180deg,var(--em2),#1d4ed8)", borderRadius: "8px 8px 0 0" }} />
                         <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>{d.label}</div>
                       </div>
                     ))}
@@ -480,7 +486,7 @@ export default function Store() {
             {adminTab === "products" && (<div className="panel">
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
                 <h3 style={{ margin: 0 }}>إدارة المنتجات ({products.length})</h3>
-                <button className="btn small" onClick={() => setEditP({ id: "p" + Date.now(), name: "", cat: "سماعات", price: 999, stock: 10, rating: 4.5, reviews: 0, desc: "", colors: ["#111827"], icon: "buds", grad: "linear-gradient(145deg,#123528,#07130e)" })}>+ منتج جديد</button>
+                <button className="btn small" onClick={() => setEditP({ id: "p" + Date.now(), name: "", cat: "سماعات", price: 999, stock: 10, rating: 4.5, reviews: 0, desc: "", colors: ["#111827"], img: "/products/earbuds.jpg", sold: 0, brand: "" })}>+ منتج جديد</button>
               </div>
               <div style={{ overflowX: "auto" }}><table>
                 <thead><tr><th>المنتج</th><th>الفئة</th><th>السعر</th><th>المخزون</th><th>التقييم</th><th></th></tr></thead>
@@ -546,12 +552,14 @@ export default function Store() {
           </section>);
         })()}
       </main>
+      <footer className="foot"><div className="wrap footGrid">
+        <div><div className="logo">V<b>O</b>LT<small>STORE</small></div><p>متجر إلكترونيات وإكسسوارات. منتجات أصلية بضمان، ودفع عند الاستلام.</p></div>
+        <div><h4>خدمة العملاء</h4><a>تتبع طلبك</a><a>سياسة الاسترجاع والاستبدال</a><a>الضمان والصيانة</a><a>الأسئلة الشائعة</a></div>
+        <div><h4>عن المتجر</h4><a>من نحن</a><a>فروعنا</a><a>الشروط والأحكام</a><a>سياسة الخصوصية</a></div>
+        <div><h4>تواصل معانا</h4><p>الخط الساخن: 0100 123 4567<br/>واتساب: 0100 123 4567<br/>الإيميل: support@voltstore.example<br/>العنوان: شارع الجلاء، شبين الكوم، المنوفية<br/>يوميًا من 10 صباحًا لـ 10 مساءً</p></div>
+      </div><div className="wrap copy">© 2026 Volt Store — جميع الحقوق محفوظة · الأسعار شاملة ضريبة القيمة المضافة</div></footer>
 
-      <footer><div className="wrap row" style={{ justifyContent: "space-between" }}>
-        <div className="logo" style={{ fontSize: 20 }}>RO<b>V</b>ANO<small>STORE</small></div>
-        <span>إلكترونيات أصلية بضمان — دفع عند الاستلام — استرجاع خلال 14 يوم</span>
-        <span>© 2026 ROVANO</span>
-      </div></footer>
+
 
       {editP && (
         <div className="modalBg" onClick={() => setEditP(null)}>
@@ -560,8 +568,7 @@ export default function Store() {
             <div className="formGrid">
               <div className="field full"><label>اسم المنتج</label><input value={editP.name} onChange={e => setEditP({ ...editP, name: e.target.value })} /></div>
               <div className="field"><label>الفئة</label><select value={editP.cat} onChange={e => setEditP({ ...editP, cat: e.target.value })}>{CATS.slice(1).map(c => <option key={c}>{c}</option>)}</select></div>
-              <div className="field"><label>الأيقونة</label><select value={editP.icon} onChange={e => setEditP({ ...editP, icon: e.target.value })}>
-                {[["buds", "سماعات أذن"], ["head", "سماعات رأس"], ["watch", "ساعة"], ["charger", "شاحن"], ["speaker", "مكبر صوت"], ["tablet", "تابلت"], ["case", "جراب/حامل"], ["cable", "كابل"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+              <div className="field"><label>صورة المنتج</label><select value={editP.img} onChange={e => setEditP({ ...editP, img: e.target.value })}>{["earbuds","smartwatch","charger","headphones","powerbank","phonecase","speaker","tablet","carmount","watch2","cable","wiredearbuds","keyboard","mouse","laptop"].map(n => <option key={n} value={`/products/${n}.jpg`}>{n}</option>)}</select></div>
               <div className="field"><label>السعر (ج.م)</label><input type="number" value={editP.price} onChange={e => setEditP({ ...editP, price: +e.target.value })} /></div>
               <div className="field"><label>السعر قبل الخصم (اختياري)</label><input type="number" value={editP.old || ""} onChange={e => setEditP({ ...editP, old: +e.target.value || undefined })} /></div>
               <div className="field"><label>المخزون</label><input type="number" value={editP.stock} onChange={e => setEditP({ ...editP, stock: +e.target.value })} /></div>
