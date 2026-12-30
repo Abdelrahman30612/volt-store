@@ -76,6 +76,9 @@ export default function Store() {
   const [auth, setAuth] = useState({ name: "", email: "", phone: "" });
   // admin
   const [adminTab, setAdminTab] = useState("overview");
+  const [adminAuthed, setAdminAuthed] = useState(false);
+  const [adminPass, setAdminPass] = useState("");
+  const [adminErr, setAdminErr] = useState("");
   const [editP, setEditP] = useState<Product | null>(null);
   const [newCoupon, setNewCoupon] = useState({ code: "", pct: 10 });
   const [left, setLeft] = useState("");
@@ -86,6 +89,11 @@ export default function Store() {
       const raw = localStorage.getItem("volt-store-v2");
       if (raw) { const d = JSON.parse(raw); setProducts(d.products); setOrders(d.orders); setCoupons(d.coupons); setCart(d.cart); setFavs(d.favs); setUser(d.user); }
     } catch {}
+    // hidden admin entry: ?admin=1 or #admin (no public links anywhere)
+    if (new URLSearchParams(location.search).get("admin") === "1" || location.hash === "#admin") {
+      if (sessionStorage.getItem("volt-admin") === "1") { setAdminAuthed(true); setView("admin"); }
+      else setView("adminLogin");
+    }
     setLoaded(true);
   }, []);
   useEffect(() => {
@@ -188,7 +196,6 @@ export default function Store() {
           <button onClick={() => { setCat("الكل"); setOnlyFav(false); go("shop"); }}>☰ كل الفئات</button>
           {CATS.slice(1).map(c => <button key={c} onClick={() => { setCat(c); setOnlyFav(false); go("shop"); }}>{c}</button>)}
           <button className="dealLink" onClick={() => go("home")}>عروض اليوم</button>
-          <button onClick={() => go("admin")}>لوحة الإدارة</button>
           <span className="hotline">الخط الساخن 0100 123 4567</span>
         </div></div>
       </header>
@@ -429,7 +436,30 @@ export default function Store() {
             })}
         </section>)}
 
-        {view === "admin" && (() => {
+
+        {view === "adminLogin" && (
+          <section style={{ maxWidth: 420, margin: "60px auto" }}>
+            <div className="panel">
+              <h2 className="sec" style={{ marginTop: 0 }}>دخول الإدارة</h2>
+              <p className="sub">الصفحة دي للإدارة بس. ادخل كلمة السر عشان تكمل.</p>
+              <div className="field full"><label>كلمة السر</label>
+                <input type="password" value={adminPass} autoFocus
+                  onChange={e => { setAdminPass(e.target.value); setAdminErr(""); }}
+                  onKeyDown={e => { if (e.key === "Enter") document.getElementById("adminLoginBtn")?.click(); }}
+                  placeholder="••••••••" /></div>
+              {adminErr && <p style={{ color: "var(--red)", fontWeight: 700 }}>{adminErr}</p>}
+              <button id="adminLoginBtn" className="btn wide" style={{ marginTop: 14 }} onClick={() => {
+                if (adminPass === "volt2026") {
+                  sessionStorage.setItem("volt-admin", "1");
+                  setAdminAuthed(true); setAdminPass(""); setAdminErr(""); go("admin");
+                } else setAdminErr("كلمة السر غلط، جرّب تاني.");
+              }}>دخول</button>
+              <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={() => { history.replaceState(null, "", location.pathname); go("home"); }}>رجوع للمتجر</button>
+            </div>
+          </section>
+        )}
+
+        {view === "admin" && adminAuthed && (() => {
           const valid = orders.filter(o => o.status !== "ملغي");
           const revenue = valid.reduce((a, o) => a + o.total, 0);
           const customers = Object.values(orders.reduce((acc: any, o) => {
@@ -444,7 +474,10 @@ export default function Store() {
           const maxDay = Math.max(1, ...days.map(d => d.sum));
           const lowStock = products.filter(p => p.stock <= 5);
           return (<section>
-            <h2 className="sec">داش بورد الإدارة</h2>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              <h2 className="sec">داش بورد الإدارة</h2>
+              <button className="btn ghost small" onClick={() => { sessionStorage.removeItem("volt-admin"); setAdminAuthed(false); history.replaceState(null, "", location.pathname); go("home"); }}>تسجيل الخروج</button>
+            </div>
             <p className="sub">كل اللي بيحصل في المتجر في مكان واحد — والطلبات الجديدة من واجهة العميل بتظهر هنا فورًا.</p>
             <div className="tabs">
               {[["overview", "نظرة عامة"], ["products", "المنتجات"], ["orders", "الطلبات"], ["customers", "العملاء"], ["coupons", "الكوبونات"]].map(([k, label]) =>
